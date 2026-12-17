@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ChatSidebar } from "@felafel/desktop/components/chat-sidebar";
+import { ChatThread, type ChatMessage } from "@felafel/desktop/components/chat-thread";
 import { OrchestratorLabel, type Status } from "@felafel/desktop/components/orchestrator-label";
 import { WorkersList } from "@felafel/desktop/components/workers-list";
 import { makeClient, type Worker } from "@felafel/desktop/orchestrator";
@@ -13,6 +15,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@felafel/ui/components/ui/alert-dialog";
+import { Separator } from "@felafel/ui/components/ui/separator";
+import { SidebarProvider, SidebarTrigger } from "@felafel/ui/components/ui/sidebar";
 
 /**
  * Cadence for re-polling `GET /workers`. The orchestrator's heartbeat sweep
@@ -52,6 +56,7 @@ export default function App() {
   // back to null on either Cancel or successful Forget closes the
   // dialog without a separate flag.
   const [workerToForget, setWorkerToForget] = useState<Worker | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   /**
    * Issue DELETE /workers/:id for the previously-confirmed worker.
@@ -141,48 +146,43 @@ export default function App() {
     };
   }, [orchUrl]);
 
+  const chatTitle = messages[0]?.text ?? "New chat";
+
   return (
-    <div className="
-      flex min-h-screen items-center justify-center bg-background font-sans
-      text-foreground
-    ">
-      <header className="absolute top-4 right-4 z-10">
-        <TailscalePill tailnetServeDegradation={tailnetServeDegradation} />
-      </header>
-      <main className="
-        flex min-h-screen w-full max-w-3xl flex-col items-center justify-between
-        bg-background px-16 py-32
-        sm:items-start
-      ">
-        <img src="./next.svg" alt="Felafel logo" width={100} height={20} className="
-          dark:invert
-        " />
-        <div className="
-          flex flex-col items-center gap-6 text-center
-          sm:items-start sm:text-left
-        ">
-          <h1 className="
-            max-w-xs text-3xl/10 font-semibold tracking-tight text-foreground
-          ">
-            To get started, edit src/renderer/src/App.tsx.
-          </h1>
-          <p className="max-w-md text-lg/8 text-muted-foreground">
-            Orchestrator:{" "}
-            <OrchestratorLabel statusError={statusError} status={status} orchUrl={orchUrl} />
-          </p>
-          <section className="w-full max-w-md text-base/7 text-muted-foreground">
-            <h2 className="mb-2 text-lg font-medium text-foreground">Workers</h2>
-            <WorkersList
-              workers={workers}
-              workersError={workersError}
-              onForget={setWorkerToForget}
-            />
-          </section>
-        </div>
-        <div className="
-          flex flex-col gap-4 text-base font-medium
-          sm:flex-row
-        " />
+    <SidebarProvider className="h-screen min-h-0 bg-background font-sans text-foreground">
+      <ChatSidebar
+        chatTitle={chatTitle}
+        onNewChat={() => { setMessages([]); }}
+        footer={
+          <>
+            <section className="text-muted-foreground">
+              <h2 className="mb-2 text-xs font-medium">Workers</h2>
+              <WorkersList
+                workers={workers}
+                workersError={workersError}
+                onForget={setWorkerToForget}
+              />
+            </section>
+            <p className="text-xs text-muted-foreground">
+              Orchestrator:{" "}
+              <OrchestratorLabel statusError={statusError} status={status} orchUrl={orchUrl} />
+            </p>
+          </>
+        }
+      />
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="h-4" />
+          <h1 className="flex-1 truncate text-base font-semibold">{chatTitle}</h1>
+          <TailscalePill tailnetServeDegradation={tailnetServeDegradation} />
+        </header>
+        <ChatThread
+          messages={messages}
+          onSend={(text) => {
+            setMessages((prev) => [...prev, { id: crypto.randomUUID(), text }]);
+          }}
+        />
       </main>
       <AlertDialog
         open={workerToForget !== null}
@@ -217,6 +217,6 @@ export default function App() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </SidebarProvider>
   );
 }
